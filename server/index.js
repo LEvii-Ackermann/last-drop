@@ -67,7 +67,7 @@ function getIceServers() {
 
 function originAllowed(request) {
   const origin = request.headers.origin;
-  if (!origin) return env.NODE_ENV !== 'production';
+  if (!origin) return true;
   if (!allowedOrigins.length && env.NODE_ENV !== 'production') return true;
   let url;
   try { url = new URL(origin); } catch { return false; }
