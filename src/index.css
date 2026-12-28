@@ -1,0 +1,24 @@
+@import "tailwindcss";
+@theme { --color-aqua: #3ee6e0; --color-mist: #9bb8cc; --color-coral: #ff7a85; --font-sans: Sora, system-ui, sans-serif; }
+body { min-height: 100dvh; color: #eefaff; background: linear-gradient(#0a2740, #030b16) fixed; }
+@layer components {
+  .btn { display: flex; align-items: center; justify-content: center; gap: .5rem; padding: .8rem 1.4rem; border: 1px solid #ffffff30; border-radius: 999px; font-weight: 600; cursor: pointer; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn-main { background: var(--color-aqua); border-color: transparent; color: #04141f; }
+}
+.winner { filter: drop-shadow(0 0 18px #3ee6e088); }
+.game { display: flex; flex-direction: column; gap: .75rem; height: 100dvh; overflow: hidden;
+  padding: max(.75rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  background: radial-gradient(ellipse at 50% 70%, #1a5a8055, transparent 65%); }
+.hold { touch-action: none; -webkit-tap-highlight-color: transparent; }
+.icon { padding: .6rem; color: var(--color-mist); cursor: pointer; }
+.surface { animation: bob 1.6s ease-in-out infinite; }
+.flow { animation: flow .25s linear infinite; }
+.ripple { transform-box: fill-box; transform-origin: center; animation: ripple .6s ease-out infinite; }
+@keyframes bob { 50% { transform: translateY(1.5px); } }
+@keyframes flow { to { stroke-dashoffset: -28; } }
+@keyframes ripple { from { transform: scale(.2); } to { transform: scale(1.5); opacity: 0; } }
+.calm * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .surface, .flow, .ripple { animation: none; } }
+.field { width: 100%; padding: .8rem 1rem; border-radius: 999px; border: 1px solid #ffffff30; background: #0005; text-align: center; }
