@@ -36,116 +36,119 @@ export default function Online({ onHome }) {
   const share = () =>
     navigator.share ? navigator.share({ title: 'Last Drop', url: link }).catch(() => {}) : copy(link);
   const playing = state && state.phase !== 'lobby';
+  const voiceIssue = voice.status === 'Voice failed' || voice.status === 'Voice unsupported' ? voice.status : '';
+  const showNotice = Boolean(room.error || !room.online || voice.error || voice.blocked || voiceIssue);
 
-  if (playing) {
-    return (
-      <MotionConfig reducedMotion={calm ? 'always' : 'user'}>
-        <div className={`game ${calm ? 'calm' : ''}`}>
-          <div className="game-shell">
-            {/* Minimal studio header matching VS Computer */}
-            <header className="relative mb-2.5 flex shrink-0 items-center justify-between gap-2 sm:mb-3">
-              <button type="button" aria-label="Leave room" title="Leave room" className="icon-btn shrink-0" onClick={exit}>
-                <ArrowLeft size={17} strokeWidth={1.8} />
-              </button>
+  const view = playing ? (
+    <MotionConfig reducedMotion={calm ? 'always' : 'user'}>
+      <div className={`game ${calm ? 'calm' : ''}`}>
+        <div className="game-shell">
+          {/* Minimal studio header matching VS Computer */}
+          <header className="relative mb-2.5 flex shrink-0 items-center justify-between gap-2 sm:mb-3">
+            <button type="button" aria-label="Leave room" title="Leave room" className="icon-btn shrink-0" onClick={exit}>
+              <ArrowLeft size={17} strokeWidth={1.8} />
+            </button>
 
-              <div className="flex min-w-0 items-center gap-2 text-[0.7rem] font-medium tracking-[0.18em] text-ink/90 uppercase">
-                <Users size={14} strokeWidth={1.8} className="shrink-0 text-mist" />
-                <span className="truncate">VS Friend</span>
-                <span className="hidden rounded-full border border-[#A7C4D9]/18 bg-[#101820]/80 px-2 py-0.5 text-[0.62rem] tracking-[0.16em] text-mist sm:inline">
-                  {state.code}
-                </span>
-              </div>
+            <div className="flex min-w-0 items-center gap-2 text-[0.7rem] font-medium tracking-[0.18em] text-ink/90 uppercase">
+              <Users size={14} strokeWidth={1.8} className="shrink-0 text-mist" />
+              <span className="truncate">VS Friend</span>
+              <span className="hidden rounded-full border border-[#A7C4D9]/18 bg-[#101820]/80 px-2 py-0.5 text-[0.62rem] tracking-[0.16em] text-mist sm:inline">
+                {state.code}
+              </span>
+            </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
-                <VoiceControls voice={voice} compact />
-                <button
-                  type="button"
-                  aria-label={sound.muted ? 'Unmute sound effects' : 'Mute sound effects'}
-                  title={sound.muted ? 'Unmute sound effects' : 'Mute sound effects'}
-                  className="icon-btn !size-9"
-                  onClick={sound.toggleMuted}
-                >
-                  {sound.muted ? <VolumeX size={15} strokeWidth={1.8} /> : <Volume2 size={15} strokeWidth={1.8} />}
-                </button>
-                <button
-                  type="button"
-                  aria-label="Settings"
-                  aria-expanded={menu}
-                  className="icon-btn !size-9"
-                  data-active={menu ? 'true' : undefined}
-                  onClick={() => setMenu((v) => !v)}
-                >
-                  <Settings size={15} strokeWidth={1.8} />
-                </button>
-              </div>
-
-              <AnimatePresence>
-                {menu && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                    transition={{ duration: 0.16 }}
-                    className="panel absolute right-0 top-12 z-30 min-w-[14rem] space-y-3 rounded-2xl p-4"
-                  >
-                    <label className="flex cursor-pointer items-center justify-between gap-4 text-[0.8rem] text-ink">
-                      <span>Calm motion</span>
-                      <input
-                        type="checkbox"
-                        className="toggle-input"
-                        checked={calm}
-                        onChange={(e) => setCalm(e.target.checked)}
-                      />
-                    </label>
-                    <div className="h-px bg-[#A7C4D9]/12" />
-                    <button
-                      type="button"
-                      className="flex w-full items-center gap-2 text-left text-[0.76rem] tracking-[0.08em] text-mist transition-colors hover:text-ink"
-                      onClick={exit}
-                    >
-                      <LogOut size={14} />
-                      <span>Leave Room</span>
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </header>
-
-            {/* Reconnection, error, or audio unlock notice */}
-            {(room.error || !room.online || voice.error || voice.blocked) && (
-              <div
-                role="alert"
-                className="mx-auto mb-1.5 inline-flex shrink-0 items-center gap-2 rounded-full border border-[#A7C4D9]/25 bg-[#101820]/90 px-3.5 py-1 text-[0.68rem] tracking-[0.08em] text-mist"
+            <div className="flex shrink-0 items-center gap-1.5">
+              <VoiceControls voice={voice} compact includeAudio={false} />
+              <button
+                type="button"
+                aria-label={sound.muted ? 'Unmute sound effects' : 'Mute sound effects'}
+                title={sound.muted ? 'Unmute sound effects' : 'Mute sound effects'}
+                className="icon-btn !size-9"
+                onClick={sound.toggleMuted}
               >
-                {!room.online && <WifiOff size={12} />}
-                <span>{room.error || voice.error || (!room.online ? 'Reconnecting…' : 'Audio blocked')}</span>
-                {voice.blocked && (
+                {sound.muted ? <VolumeX size={15} strokeWidth={1.8} /> : <Volume2 size={15} strokeWidth={1.8} />}
+              </button>
+              <button
+                type="button"
+                aria-label="Settings"
+                aria-expanded={menu}
+                className="icon-btn !size-9"
+                data-active={menu ? 'true' : undefined}
+                onClick={() => setMenu((v) => !v)}
+              >
+                <Settings size={15} strokeWidth={1.8} />
+              </button>
+            </div>
+
+            <AnimatePresence>
+              {menu && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                  transition={{ duration: 0.16 }}
+                  className="panel absolute right-0 top-12 z-30 min-w-[14rem] space-y-3 rounded-2xl p-4"
+                >
+                  <div className="flex items-center justify-between gap-4 text-[0.74rem] text-mist">
+                    <span>Voice</span>
+                    <span className="text-ink">{voice.error || voice.status}</span>
+                  </div>
+                  <div className="h-px bg-[#A7C4D9]/12" />
+                  <label className="flex cursor-pointer items-center justify-between gap-4 text-[0.8rem] text-ink">
+                    <span>Calm motion</span>
+                    <input
+                      type="checkbox"
+                      className="toggle-input"
+                      checked={calm}
+                      onChange={(e) => setCalm(e.target.checked)}
+                    />
+                  </label>
+                  <div className="h-px bg-[#A7C4D9]/12" />
                   <button
                     type="button"
-                    className="ml-1 font-semibold text-[#8AC9FF] underline underline-offset-2"
-                    onClick={voice.play}
+                    className="flex w-full items-center gap-2 text-left text-[0.76rem] tracking-[0.08em] text-mist transition-colors hover:text-ink"
+                    onClick={exit}
                   >
-                    Tap to hear
+                    <LogOut size={14} />
+                    <span>Leave Room</span>
                   </button>
-                )}
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </header>
 
-            <OnlineMatch
-              key={state.game}
-              state={state}
-              epoch={room.epoch}
-              paused={state.paused || !room.online}
-              request={request}
-              sound={sound}
-            />
-          </div>
+          {/* Reconnection, error, or audio unlock notice */}
+          {showNotice && (
+            <div
+              role="alert"
+              className="mx-auto mb-1.5 inline-flex shrink-0 items-center gap-2 rounded-full border border-[#A7C4D9]/25 bg-[#101820]/90 px-3.5 py-1 text-[0.68rem] tracking-[0.08em] text-mist"
+            >
+              {!room.online && <WifiOff size={12} />}
+              <span>{room.error || voice.error || voiceIssue || (!room.online ? 'Reconnecting…' : 'Audio blocked')}</span>
+              {voice.blocked && (
+                <button
+                  type="button"
+                  className="ml-1 font-semibold text-[#8AC9FF] underline underline-offset-2"
+                  onClick={voice.play}
+                >
+                  Tap to hear
+                </button>
+              )}
+            </div>
+          )}
+
+          <OnlineMatch
+            key={state.game}
+            state={state}
+            epoch={room.epoch}
+            paused={state.paused || !room.online}
+            request={request}
+            sound={sound}
+          />
         </div>
-      </MotionConfig>
-    );
-  }
-
-  return (
+      </div>
+    </MotionConfig>
+  ) : (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-8">
       <div className="mb-6 flex items-center justify-between">
         <button type="button" aria-label={state ? 'Leave room' : 'Back to home'} className="icon-btn" onClick={exit}>
@@ -276,7 +279,7 @@ export default function Online({ onHome }) {
 
             <div className="flex flex-col items-center gap-2 border-t border-[#A7C4D9]/12 pt-4">
               <span className="text-[0.62rem] font-medium tracking-[0.18em] text-mist/65 uppercase">Voice Chat</span>
-              <VoiceControls voice={voice} />
+              <VoiceControls voice={voice} includeAudio={false} />
             </div>
           </div>
         )}
@@ -304,5 +307,13 @@ export default function Online({ onHome }) {
         <span>{state ? 'Leave Room' : 'Back'}</span>
       </button>
     </div>
+  );
+
+  return (
+    <>
+      {view}
+      {/* Keep a single audio element mounted across lobby, game, and rematch transitions */}
+      <audio ref={voice.audio} autoPlay playsInline muted={voice.deaf} />
+    </>
   );
 }

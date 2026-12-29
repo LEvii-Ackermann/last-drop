@@ -1,6 +1,6 @@
-import { Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import { HeadphoneOff, Headphones, Mic, MicOff } from 'lucide-react';
 
-export default function VoiceControls({ voice, compact = false }) {
+export default function VoiceControls({ voice, compact = false, includeAudio = true }) {
   return (
     <div className={`flex shrink-0 flex-wrap items-center justify-center gap-2 ${compact ? '' : 'pt-1'}`}>
       <button
@@ -11,7 +11,7 @@ export default function VoiceControls({ voice, compact = false }) {
         title={voice.mic ? 'Mute microphone' : 'Turn on microphone'}
         onClick={voice.toggleMic}
       >
-        {voice.mic ? <Mic size={16} strokeWidth={1.8} /> : <MicOff size={16} strokeWidth={1.8} />}
+        {voice.mic ? <Mic size={compact ? 15 : 16} strokeWidth={1.8} /> : <MicOff size={compact ? 15 : 16} strokeWidth={1.8} />}
       </button>
       <button
         type="button"
@@ -21,7 +21,7 @@ export default function VoiceControls({ voice, compact = false }) {
         title={voice.deaf ? 'Unmute opponent' : 'Mute opponent'}
         onClick={voice.toggleDeaf}
       >
-        {voice.deaf ? <VolumeX size={16} strokeWidth={1.8} /> : <Volume2 size={16} strokeWidth={1.8} />}
+        {voice.deaf ? <HeadphoneOff size={compact ? 15 : 16} strokeWidth={1.8} /> : <Headphones size={compact ? 15 : 16} strokeWidth={1.8} />}
       </button>
       {(voice.error || voice.status) && !compact && (
         <span role="status" className="text-[0.7rem] tracking-[0.06em] text-mist/85">
@@ -33,7 +33,7 @@ export default function VoiceControls({ voice, compact = false }) {
           Tap to hear
         </button>
       )}
-      <audio ref={voice.audio} autoPlay playsInline muted={voice.deaf} />
+      {includeAudio && <audio ref={voice.audio} autoPlay playsInline muted={voice.deaf} />}
     </div>
   );
 }
