@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { ArrowLeft, Copy, LogOut, Settings, Share2, Users, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import useRoom from '../hooks/useRoom.js';
@@ -12,7 +12,7 @@ export default function Online({ onHome }) {
   const { state, request } = room;
   const sound = usePourSound();
   const voice = useVoice(room.socket, {
-    peer: state?.players.length === 2 && room.online,
+    peer: state?.players.length === 2 && room.online && !room.resuming,
     host: state?.seat === 0,
     iceServers: state?.iceServers,
   });
@@ -21,11 +21,21 @@ export default function Online({ onHome }) {
   const [copied, setCopied] = useState('');
   const [menu, setMenu] = useState(false);
   const [calm, setCalm] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const exitStarted = useRef(false);
 
-  const exit = () => {
-    room.leave();
-    history.replaceState(null, '', location.pathname);
+  const exit = async () => {
+    if (exitStarted.current) return;
+    exitStarted.current = true;
+    await room.leave();
+    const url = new URL(location.href);
+    url.searchParams.delete('room');
+    history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     onHome();
+  };
+  const requestExit = () => {
+    if (state?.players.length > 1) setConfirmLeave(true);
+    else void exit();
   };
   const link = `${location.origin}${location.pathname}?room=${state?.code}`;
   const copy = (text) =>
@@ -37,7 +47,7 @@ export default function Online({ onHome }) {
     navigator.share ? navigator.share({ title: 'Last Drop', url: link }).catch(() => {}) : copy(link);
   const playing = state && state.phase !== 'lobby';
   const voiceIssue = voice.status === 'Voice failed' || voice.status === 'Voice unsupported' ? voice.status : '';
-  const showNotice = Boolean(room.error || !room.online || voice.error || voice.blocked || voiceIssue);
+  const showNotice = Boolean(room.error || !room.online || room.resuming || voice.error || voice.blocked || voiceIssue);
 
   const view = playing ? (
     <MotionConfig reducedMotion={calm ? 'always' : 'user'}>
@@ -45,7 +55,7 @@ export default function Online({ onHome }) {
         <div className="game-shell">
           {/* Minimal studio header matching VS Computer */}
           <header className="relative mb-2.5 flex shrink-0 items-center justify-between gap-2 sm:mb-3">
-            <button type="button" aria-label="Leave room" title="Leave room" className="icon-btn shrink-0" onClick={exit}>
+            <button type="button" aria-label="Leave room" title="Leave room" className="icon-btn shrink-0" onClick={requestExit}>
               <ArrowLeft size={17} strokeWidth={1.8} />
             </button>
 
@@ -58,7 +68,7 @@ export default function Online({ onHome }) {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
-              <VoiceControls voice={voice} compact includeAudio={false} />
+              <VoiceControls voice={voice} compact includeAudio />
               <button
                 type="button"
                 aria-label={sound.muted ? 'Unmute sound effects' : 'Mute sound effects'}
@@ -107,7 +117,7 @@ export default function Online({ onHome }) {
                   <button
                     type="button"
                     className="flex w-full items-center gap-2 text-left text-[0.76rem] tracking-[0.08em] text-mist transition-colors hover:text-ink"
-                    onClick={exit}
+                    onClick={requestExit}
                   >
                     <LogOut size={14} />
                     <span>Leave Room</span>
@@ -124,7 +134,7 @@ export default function Online({ onHome }) {
               className="mx-auto mb-1.5 inline-flex shrink-0 items-center gap-2 rounded-full border border-[#A7C4D9]/25 bg-[#101820]/90 px-3.5 py-1 text-[0.68rem] tracking-[0.08em] text-mist"
             >
               {!room.online && <WifiOff size={12} />}
-              <span>{room.error || voice.error || voiceIssue || (!room.online ? 'Reconnecting…' : 'Audio blocked')}</span>
+              <span>{room.error || voice.error || voiceIssue || (room.resuming ? 'Restoring session…' : !room.online ? 'Reconnecting…' : 'Audio blocked')}</span>
               {voice.blocked && (
                 <button
                   type="button"
@@ -141,7 +151,7 @@ export default function Online({ onHome }) {
             key={state.game}
             state={state}
             epoch={room.epoch}
-            paused={state.paused || !room.online}
+            paused={state.paused || !room.online || room.resuming}
             request={request}
             sound={sound}
           />
@@ -151,7 +161,7 @@ export default function Online({ onHome }) {
   ) : (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-8">
       <div className="mb-6 flex items-center justify-between">
-        <button type="button" aria-label={state ? 'Leave room' : 'Back to home'} className="icon-btn" onClick={exit}>
+        <button type="button" aria-label={state ? 'Leave room' : 'Back to home'} className="icon-btn" onClick={requestExit}>
           <ArrowLeft size={17} strokeWidth={1.8} />
         </button>
         <span className="text-[0.72rem] font-medium tracking-[0.2em] text-mist uppercase">
@@ -182,10 +192,11 @@ export default function Online({ onHome }) {
               onChange={(e) => setName(e.target.value)}
             />
 
+            {room.resuming && <p className="text-[0.72rem] tracking-[0.08em] text-mist/75">Restoring your saved room…</p>}
             <button
               type="button"
               className="btn btn-main w-full"
-              disabled={!name.trim()}
+              disabled={!name.trim() || room.resuming || !room.online}
               onClick={() => request('create', { name })}
             >
               Create Room
@@ -209,7 +220,7 @@ export default function Online({ onHome }) {
             <button
               type="button"
               className="btn w-full"
-              disabled={!name.trim() || code.length !== 6}
+              disabled={!name.trim() || code.length !== 6 || room.resuming || !room.online}
               onClick={() => request('join', { name, code })}
             >
               Join Room
@@ -279,7 +290,7 @@ export default function Online({ onHome }) {
 
             <div className="flex flex-col items-center gap-2 border-t border-[#A7C4D9]/12 pt-4">
               <span className="text-[0.62rem] font-medium tracking-[0.18em] text-mist/65 uppercase">Voice Chat</span>
-              <VoiceControls voice={voice} includeAudio={false} />
+              <VoiceControls voice={voice} includeAudio />
             </div>
           </div>
         )}
@@ -301,7 +312,7 @@ export default function Online({ onHome }) {
       <button
         type="button"
         className="mx-auto mt-6 inline-flex items-center gap-2 text-[0.72rem] font-medium tracking-[0.16em] text-mist/75 uppercase transition-colors hover:text-ink"
-        onClick={exit}
+        onClick={requestExit}
       >
         <LogOut size={14} />
         <span>{state ? 'Leave Room' : 'Back'}</span>
@@ -312,6 +323,39 @@ export default function Online({ onHome }) {
   return (
     <>
       {view}
+      {confirmLeave && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="leave-room-title"
+            className="panel w-full max-w-sm space-y-4 rounded-2xl p-5"
+          >
+            <div className="space-y-1">
+              <h2 id="leave-room-title" className="text-sm font-medium tracking-[0.12em] text-ink uppercase">
+                Leave this room?
+              </h2>
+              <p className="text-[0.8rem] leading-relaxed text-mist">
+                {state?.phase !== 'lobby' || state?.seat === 0
+                  ? 'Your opponent will be notified and the room will close.'
+                  : 'Your opponent will be notified and can keep waiting in the room.'}
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn !min-h-10 !px-4 !text-[0.68rem]" onClick={() => setConfirmLeave(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-main !min-h-10 !px-4 !text-[0.68rem]"
+                onClick={() => { setConfirmLeave(false); void exit(); }}
+              >
+                Leave Room
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {/* Keep a single audio element mounted across lobby, game, and rematch transitions */}
       <audio ref={voice.audio} autoPlay playsInline muted={voice.deaf} />
     </>

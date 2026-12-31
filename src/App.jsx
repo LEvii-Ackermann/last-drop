@@ -7,7 +7,7 @@ import Result from './screens/Result.jsx';
 
 export default function App() {
   const [screen, setScreen] = useState(() => ({
-    name: location.search.includes('room=') || sessionStorage.getItem('lastdrop-token') ? 'online' : 'home',
+    name: location.search.includes('room=') || localStorage.getItem('lastdrop-token') ? 'online' : 'home',
   }));
   const [matchId, setMatchId] = useState(0);
   const play = () => {

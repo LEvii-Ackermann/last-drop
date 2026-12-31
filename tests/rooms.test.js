@@ -183,13 +183,58 @@ test('disconnect settles the active pour and expires the room cleanly', (t) => {
   assert.ok(rooms.resume(ta, a.send).error);
 });
 
-test('a replaced socket cannot act with a still-valid session token', (t) => {
+test('intentional lobby leave is idempotent and cancels that player’s recovery timer', (t) => {
+  const { rooms, a, b, ta, tb, advance } = setup(t);
+  rooms.drop(tb, b.send);
+  rooms.leave(tb);
+  rooms.leave(tb);
+
+  assert.equal(rooms.size(), 1);
+  assert.equal(a.state.players.length, 1);
+  assert.ok(rooms.resume(tb, b.send).error);
+  advance(30000);
+  assert.equal(rooms.size(), 1);
+
+  rooms.leave(ta);
+  assert.equal(rooms.size(), 0);
+  assert.ok(rooms.resume(ta, a.send).error);
+});
+
+test('a solo host leave immediately deletes its empty room and session', () => {
+  const rooms = createRooms();
+  const solo = rooms.create('Solo', () => {});
+
+  rooms.leave(solo.token);
+  rooms.leave(solo.token);
+
+  assert.equal(rooms.size(), 0);
+  assert.ok(rooms.resume(solo.token, () => {}).error);
+});
+
+test('leaving a match closes the room and notifies the remaining player', (t) => {
+  const { rooms, a, ta, tb } = setup(t);
+  rooms.start(ta);
+  rooms.leave(tb);
+  rooms.leave(tb);
+
+  assert.equal(rooms.size(), 0);
+  assert.deepEqual(a.log.at(-1), ['closed', 'Your opponent left the room.']);
+  assert.ok(rooms.resume(ta, a.send).error);
+});
+
+test('a replaced socket cannot act or leave with a still-valid session token', (t) => {
   const { rooms, b, ta, tb, context } = setup(t);
   rooms.start(ta);
   const replacementSend = () => {};
+  const replacedSend = b.send;
   rooms.resume(tb, replacementSend);
-  assert.ok(rooms.pourStart(tb, context(b), b.send).error);
+  assert.ok(b.log.some(([event]) => event === 'replaced'));
+  assert.ok(rooms.pourStart(tb, context(b), replacedSend).error);
+  assert.deepEqual(rooms.leave(tb, replacedSend), {});
+  assert.equal(rooms.size(), 1);
   assert.deepEqual(rooms.pourStart(tb, context(b), replacementSend), {});
+  assert.deepEqual(rooms.leave(tb, replacementSend), {});
+  assert.equal(rooms.size(), 0);
 });
 
 test('active room limits and explicit shutdown clean up sessions and timers', (t) => {

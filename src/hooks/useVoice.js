@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 // Host is the only offerer, so offers can never collide.
 export default function useVoice(socket, { peer, host, iceServers }) {
-  const audio = useRef(null), pc = useRef(null), track = useRef(null), alive = useRef(true), asking = useRef(false);
+  const audio = useRef(null), pc = useRef(null), track = useRef(null), stream = useRef(null), alive = useRef(true), asking = useRef(false);
   const iceServersRef = useRef(iceServers);
   const [mic, setMic] = useState(false);
   const [deaf, setDeaf] = useState(false);
@@ -16,8 +16,25 @@ export default function useVoice(socket, { peer, host, iceServers }) {
 
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; track.current?.stop(); track.current = null; };
+    return () => {
+      alive.current = false;
+      stream.current?.getTracks().forEach((item) => item.stop());
+      stream.current = null;
+      track.current?.stop();
+      track.current = null;
+      pc.current?.close();
+      pc.current = null;
+    };
   }, []);
+
+  useEffect(() => {
+    if (peer) return;
+    stream.current?.getTracks().forEach((item) => item.stop());
+    stream.current = null;
+    track.current?.stop();
+    track.current = null;
+    setMic(false);
+  }, [peer]);
 
   useEffect(() => { iceServersRef.current = iceServers; }, [iceServers]);
 
@@ -108,6 +125,7 @@ export default function useVoice(socket, { peer, host, iceServers }) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       const t = stream.getAudioTracks()[0];
       if (!alive.current) return t.stop();
+      stream.current = stream;
       track.current = t;
       await pc.current?.getTransceivers()[0]?.sender.replaceTrack(t);
       setMic(true);

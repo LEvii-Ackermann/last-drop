@@ -65,7 +65,7 @@ export function registerHandlers(io, rooms) {
           if (result.token) {
             const previous = token.value;
             token.value = result.token;
-            if (previous && previous !== token.value) rooms.leave(previous);
+            if (previous && previous !== token.value) rooms.leave(previous, send);
           }
         }
       } catch (error) {
@@ -85,7 +85,7 @@ export function registerHandlers(io, rooms) {
     on('nextRound', (d) => rooms.nextRound(token.value, d, send));
     on('rematch', () => rooms.rematch(token.value, send));
     on('leave', () => {
-      if (token.value) rooms.leave(token.value);
+      if (token.value) rooms.leave(token.value, send);
       token.value = null;
       return {};
     });

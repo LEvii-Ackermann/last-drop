@@ -80,11 +80,15 @@ export function createRooms({ rules = {}, graceMs = 30000, iceServers = [], getI
     if (sender && (!player.connected || player.send !== sender)) return null;
     return { room, seat, player };
   };
-  function leave(token, reason = 'Your opponent left the room.') {
-    const f = find(token);
+  function leave(token, senderOrReason, reason) {
+    const sender = typeof senderOrReason === 'function' ? senderOrReason : undefined;
+    const leaveReason = typeof senderOrReason === 'string'
+      ? senderOrReason
+      : reason || 'Your opponent left the room.';
+    const f = find(token, sender);
     if (!f) return {};
     const { room, seat, player } = f;
-    if (room.match || seat === 0) close(room, reason, player);
+    if (room.match || seat === 0) close(room, leaveReason, player);
     else {
       clearTimeout(player.grace);
       sessions.delete(token);
@@ -128,6 +132,7 @@ export function createRooms({ rules = {}, graceMs = 30000, iceServers = [], getI
     resume(token, send) {
       const f = find(token);
       if (!f) return fail('That room has ended.');
+      if (f.player.connected && f.player.send !== send) f.player.send('replaced');
       clearTimeout(f.player.grace);
       Object.assign(f.player, { send, connected: true });
       sync(f.room);
